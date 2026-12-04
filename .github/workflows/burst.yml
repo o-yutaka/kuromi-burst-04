@@ -1,0 +1,67 @@
+name: burst
+on:
+  workflow_dispatch:
+    inputs:
+      payload:
+        required: true
+        type: string
+      slice:
+        required: true
+        type: string
+      lo:
+        required: false
+        type: string
+        default: "0"
+      hi:
+        required: false
+        type: string
+        default: "0"
+      chunk:
+        required: false
+        type: string
+        default: "0"
+      mode:
+        required: false
+        type: string
+        default: "both"
+      branch:
+        required: true
+        type: string
+      sleep:
+        required: false
+        type: string
+        default: "150"
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: fetch package
+        run: |
+          curl -sL --retry 5 -o /tmp/pkg.zip "https://github.com/o-yutaka/kuromi-burst-data/releases/download/v1/pkg.zip"
+          ls -la /tmp/pkg.zip
+          mkdir -p /tmp/pkg && unzip -q /tmp/pkg.zip -d /tmp/pkg
+          ls -la /tmp/pkg
+      - name: run slice
+        env:
+          PAYLOAD: ${{ inputs.payload }}
+          SLICE: ${{ inputs.slice }}
+          LO: ${{ inputs.lo }}
+          HI: ${{ inputs.hi }}
+          CHUNK: ${{ inputs.chunk }}
+          MODE: ${{ inputs.mode }}
+          PROBE_SLEEP: ${{ inputs.sleep }}
+          PKG: /tmp/pkg
+        run: bash burst_run.sh
+      - name: commit results
+        if: always()
+        run: |
+          git config user.email "burst@kuromi.local"
+          git config user.name "kuromi-burst"
+          git checkout -B "${{ inputs.branch }}"
+          git add -A results
+          git commit -m "results ${{ inputs.payload }} ${{ inputs.slice }} ${{ inputs.mode }}" || echo "nothing to commit"
+          git push origin "${{ inputs.branch }}"
